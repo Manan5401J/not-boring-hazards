@@ -246,8 +246,8 @@
     [data-theme="neoswiss"] .nb-chromatic-pill,
     [data-theme="neoswiss"] .glass-lens-pill,
     [data-theme="neoswiss"] .liquid-subtile {
-      backdrop-filter: none !important;
-      -webkit-backdrop-filter: none !important;
+
+
       box-shadow: none !important;
       border-radius: 3px !important;
       background-image: none !important;
@@ -653,3 +653,24 @@
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: rgba(28, 27, 25, 0.2); border-radius: 999px; }
+
+
+/* ============================================================================
+   WCAG AAA REDUCED MOTION & MOBILE SAFE-AREA DOCK
+   ============================================================================ */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .aurora-orb, .severe-glow {
+    animation: none !important;
+    transform: none !important;
+  }
+}
+
+.dock-safe-bottom {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}

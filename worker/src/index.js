@@ -12,23 +12,46 @@
 
 const USER_AGENT = 'NotBoringHazards/2.0 (Educational & Public Safety Research)';
 
-function corsHeaders(env) {
+function resolveAllowedOrigin(origin, env) {
+  const defaultOrigin = 'https://not-boring-hazards.pages.dev';
+  if (!origin) return defaultOrigin;
+  const configured = String(env?.ALLOWED_ORIGIN || '')
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean);
+  if (configured.includes('*')) return origin;
+  const exactAllow = new Set([
+    'https://not-boring-hazards.pages.dev',
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    ...configured
+  ]);
+  if (exactAllow.has(origin)) return origin;
+  if (/^https:\/\/[a-z0-9-]+\.not-boring-hazards\.pages\.dev$/i.test(origin)) return origin;
+  return null;
+}
+
+function corsHeaders(env, origin = null) {
+  const allowed = resolveAllowedOrigin(origin, env);
   return {
-    'Access-Control-Allow-Origin': env?.ALLOWED_ORIGIN || '*',
+    'Access-Control-Allow-Origin': allowed || 'null',
     'Access-Control-Allow-Methods': 'GET, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type',
     'Vary': 'Origin'
   };
 }
 
-function jsonResponse(payload, status = 200, env = {}, cacheSeconds = 300, cacheStatus = 'MISS') {
+function jsonResponse(payload, status = 200, env = {}, cacheSeconds = 300, cacheStatus = 'MISS', origin = null) {
+  const cacheControl = cacheSeconds > 0
+    ? `public, max-age=${cacheSeconds}, s-maxage=${cacheSeconds}, stale-while-revalidate=600, stale-if-error=3600`
+    : 'no-store';
   return new Response(JSON.stringify(payload), {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': `public, max-age=${cacheSeconds}, s-maxage=${cacheSeconds}`,
+      'Cache-Control': cacheControl,
       'X-Cache': cacheStatus,
-      ...corsHeaders(env)
+      ...corsHeaders(env, origin)
     }
   });
 }
@@ -58,6 +81,7 @@ async function safeJson(url, opts = {}) {
   try {
     const res = await fetch(url, {
       ...opts,
+      signal: opts.signal || AbortSignal.timeout(8000),
       headers: { 'User-Agent': USER_AGENT, ...(opts.headers || {}) }
     });
     if (!res.ok) return { ok: false, status: res.status, data: null };
@@ -71,6 +95,7 @@ async function safeText(url, opts = {}) {
   try {
     const res = await fetch(url, {
       ...opts,
+      signal: opts.signal || AbortSignal.timeout(8000),
       headers: { 'User-Agent': USER_AGENT, ...(opts.headers || {}) }
     });
     if (!res.ok) return { ok: false, status: res.status, text: '' };
@@ -357,11 +382,16 @@ async function handlePinned(url, env) {
 
 export default {
   async fetch(request, env, ctx) {
+    const origin = request.headers.get('Origin');
+    const allowedOrigin = resolveAllowedOrigin(origin, env);
+    if (origin && !allowedOrigin) {
+      return jsonResponse({ error: 'Origin not allowed' }, 403, env, 0, 'BYPASS', origin);
+    }
     if (request.method === 'OPTIONS') {
-      return new Response(null, { status: 204, headers: corsHeaders(env) });
+      return new Response(null, { status: 204, headers: corsHeaders(env, origin) });
     }
     if (request.method !== 'GET') {
-      return jsonResponse({ error: 'Method not allowed' }, 405, env, 0);
+      return jsonResponse({ error: 'Method not allowed' }, 405, env, 0, 'BYPASS', origin);
     }
 
     const url = new URL(request.url);
@@ -381,6 +411,8 @@ export default {
     if (cached) {
       const hit = new Response(cached.body, cached);
       hit.headers.set('X-Cache', 'HIT');
+      hit.headers.set('Access-Control-Allow-Origin', allowedOrigin || 'https://not-boring-hazards.pages.dev');
+      hit.headers.set('Vary', 'Origin');
       return hit;
     }
 
@@ -410,6 +442,9 @@ export default {
     if (resp.status === 200) {
       ctx.waitUntil(cache.put(cacheKey, resp.clone()));
     }
-    return resp;
+    const finalResp = new Response(resp.body, resp);
+    finalResp.headers.set('Access-Control-Allow-Origin', allowedOrigin || 'https://not-boring-hazards.pages.dev');
+    finalResp.headers.set('Vary', 'Origin');
+    return finalResp;
   }
 };

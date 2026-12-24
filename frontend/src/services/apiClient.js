@@ -10,7 +10,7 @@ import {
   calcTerrainSlopeDeg
 } from '../engine/physics';
 
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
+export const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
 
 async function getJson(url, signal) {
   const t0 = performance.now();

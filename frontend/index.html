@@ -9,7 +9,9 @@
   <meta property="og:type" content="website" />
   <meta property="og:title" content="(! Not Boring) Hazards — Global Omni-Hazard Early Warning" />
   <meta property="og:description" content="Live atmospheric, seismic, flood, air-quality, official CAP alerts, and historical disaster telemetry." />
-  <meta property="og:image" content="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='630' viewBox='0 0 1200 630'%3E%3Crect width='1200' height='630' fill='%23F7F4EE'/%3E%3Ccircle cx='180' cy='315' r='92' fill='%23FF331F'/%3E%3Ctext x='180' y='352' text-anchor='middle' font-family='Georgia,serif' font-size='112' font-weight='700' fill='%23FFFFFF'%3E!%3C/text%3E%3Ctext x='320' y='286' font-family='Georgia,serif' font-size='64' font-weight='700' fill='%231C1B19'%3E(! Not Boring) Hazards%3C/text%3E%3Ctext x='320' y='354' font-family='monospace' font-size='26' fill='%2357534E'%3ELIVE CAP ALERTS · HISTORICAL MEMORY · OFFLINE PWA%3C/text%3E%3C/svg%3E" />
+  <meta property="og:image" content="https://not-boring-hazards.pages.dev/og-card.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23FF331F'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-family='Georgia,serif' font-size='38' font-weight='700' fill='%23FFFFFF'%3E!%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -17,14 +19,6 @@
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
 </head>
 <body class="antialiased selection:bg-[#FF331F] selection:text-white">
-    <svg width="0" height="0" style="position:absolute;pointer-events:none;" aria-hidden="true">
-    <defs>
-      <filter id="liquid-lens" x="-10%" y="-10%" width="120%" height="120%">
-        <feTurbulence type="fractalNoise" baseFrequency="0.015" numOctaves="2" seed="7" result="noise" />
-        <feDisplacementMap in="SourceGraphic" in2="noise" scale="14" xChannelSelector="R" yChannelSelector="G" />
-      </filter>
-    </defs>
-  </svg>
   <div id="root"></div>
   <script type="module" src="/src/main.jsx"></script>
 </body>

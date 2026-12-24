@@ -1,0 +1,5 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: geolocation=(self), camera=(), microphone=(), usb=(self), bluetooth=(self)
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.workers.dev https://*.pages.dev https://api.open-meteo.com https://air-quality-api.open-meteo.com https://flood-api.open-meteo.com https://marine-api.open-meteo.com https://archive-api.open-meteo.com https://climate-api.open-meteo.com https://geocoding-api.open-meteo.com https://api.bigdatacloud.net https://services.swpc.noaa.gov https://earthquake.usgs.gov https://eonet.gsfc.nasa.gov https://overpass-api.de https://overpass.kumi.systems https://cdn.jsdelivr.net https://ipapi.co https://ipwho.is http://localhost:8787 http://127.0.0.1:8787; worker-src 'self' blob:; frame-ancestors 'self' https:;
