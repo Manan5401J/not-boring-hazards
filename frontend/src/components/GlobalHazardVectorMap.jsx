@@ -1,7 +1,17 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import * as d3 from 'd3';
 import * as topojson from 'topojson-client';
-import { bearingToCompass, formatRelativeAge } from '../engine/physics';
+import { fmt, safeStore, bearingToCompass, formatRelativeAge } from '../engine/physics';
+
+const MAP_CATS = [
+  { id: 'earthquakes', label: 'Earthquakes', color: '#F43F5E', glyph: '●' },
+  { id: 'wildfires', label: 'Wildfires', color: '#FB923C', glyph: '●' },
+  { id: 'floods', label: 'Floods', color: '#38BDF8', glyph: '◎' },
+  { id: 'severeStorms', label: 'Severe Storms', color: '#A78BFA', glyph: '◌' },
+  { id: 'volcanoes', label: 'Volcanoes', color: '#FBBF24', glyph: '▲' },
+  { id: 'seaLakeIce', label: 'Sea/Lake Ice', color: '#22D3EE', glyph: '■' },
+  { id: 'hospitals', label: 'Hospitals', color: '#10B981', glyph: '✚' }
+];
 
     function GlobalHazardVectorMap({ station, earthquakes, eonetEvents, facilities, floodSummary, plumeInfo, unitSystem, resolvedMode, onSelectCoords }) {
       const svgRef = useRef(null);
