@@ -1,0 +1,10 @@
+name = "not-boring-hazards-api"
+main = "src/index.js"
+compatibility_date = "2024-11-01"
+
+[vars]
+ALLOWED_ORIGIN = "*"
+CACHE_TTL_STAGE1 = "300"
+CACHE_TTL_STAGE2 = "900"
+CACHE_TTL_CAP = "300"
+CACHE_TTL_HISTORY = "86400"
