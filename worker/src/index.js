@@ -156,15 +156,37 @@ async function handleStage2(coords, env) {
   const uElev = `https://api.open-meteo.com/v1/elevation?latitude=${lat.toFixed(4)},${Math.min(89.99, lat + 0.005).toFixed(4)},${Math.max(-89.99, lat - 0.005).toFixed(4)},${lat.toFixed(4)},${lat.toFixed(4)}&longitude=${lon.toFixed(4)},${lon.toFixed(4)},${lon.toFixed(4)},${(lon + 0.005).toFixed(4)},${(lon - 0.005).toFixed(4)}`;
 
   const fetchOverpass = async () => {
-    const q = `[out:json][timeout:12];nwr["amenity"~"hospital|fire_station|police|shelter"](around:15000,${lat},${lon});out center 30;`;
-    for (const ep of ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']) {
+    const q = `[out:json][timeout:8];(nwr["amenity"="hospital"](around:15000,${lat},${lon});nwr["amenity"="clinic"](around:15000,${lat},${lon});nwr["amenity"="police"](around:15000,${lat},${lon});nwr["amenity"="fire_station"](around:15000,${lat},${lon}););out center 24;`;
+    for (const ep of ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']) {
       const res = await safeJson(ep, {
         method: 'POST',
+        signal: AbortSignal.timeout(6500),
         body: `data=${encodeURIComponent(q)}`,
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
       });
-      if (res.ok && res.data) return res;
+      if (res.ok && Array.isArray(res.data?.elements) && res.data.elements.length > 0) return res;
     }
+    // Fast OpenStreetMap Photon fallback when Overpass mirrors rate-limit or time out
+    const queries = [['hospital', 'hospital'], ['police', 'police'], ['fire station', 'fire_station']];
+    const pRes = await Promise.all(
+      queries.map(([term]) => safeJson(`https://photon.komoot.io/api/?q=${encodeURIComponent(term)}&lat=${lat}&lon=${lon}&limit=8`, { signal: AbortSignal.timeout(5000) }))
+    );
+    const elements = [];
+    const seen = new Set();
+    pRes.forEach((r, idx) => {
+      const am = queries[idx][1];
+      (r.data?.features || []).forEach((f, j) => {
+        const [fLon, fLat] = f.geometry?.coordinates || [];
+        if (!Number.isFinite(fLat) || !Number.isFinite(fLon)) return;
+        if (haversineKm(lat, lon, fLat, fLon) > 25) return;
+        const name = f.properties?.name || f.properties?.street || `${am.replace('_', ' ').toUpperCase()}`;
+        const key = `${name.toLowerCase()}_${fLat.toFixed(3)}_${fLon.toFixed(3)}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        elements.push({ type: 'photon', id: `${idx}_${j}_${f.properties?.osm_id || j}`, lat: fLat, lon: fLon, tags: { name, amenity: am } });
+      });
+    });
+    if (elements.length > 0) return { ok: true, status: 200, data: { elements } };
     return { ok: false, status: 'ERR', data: null };
   };
 

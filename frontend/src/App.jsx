@@ -1719,6 +1719,7 @@ const GlobalHazardVectorMap = lazy(() => import('./components/GlobalHazardVector
 
       // Telemetry & API Health
       const [stage1Loading, setStage1Loading] = useState(false);
+      const [facilitiesStatus, setFacilitiesStatus] = useState('loading'); // 'loading' | 'ready' | 'empty' | 'error'
       const [offlineSnapshot, setOfflineSnapshot] = useState(false);
       const [capAlerts, setCapAlerts] = useState([]);
       const [historyData, setHistoryData] = useState(null);
@@ -1978,6 +1979,7 @@ const GlobalHazardVectorMap = lazy(() => import('./components/GlobalHazardVector
         const { signal } = ctrl;
         const { lat, lon } = target;
         setStage1Loading(true);
+        setFacilitiesStatus('loading');
         setOfflineSnapshot(false);
 
         const now = new Date();
@@ -2041,22 +2043,71 @@ const GlobalHazardVectorMap = lazy(() => import('./components/GlobalHazardVector
         const uRev = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`;
 
         const fetchOverpass = async () => {
-          const q = `[out:json][timeout:12];nwr["amenity"~"hospital|fire_station|police|shelter"](around:15000,${lat},${lon});out center 30;`;
+          const q = `[out:json][timeout:8];(nwr["amenity"="hospital"](around:15000,${lat},${lon});nwr["amenity"="clinic"](around:15000,${lat},${lon});nwr["amenity"="police"](around:15000,${lat},${lon});nwr["amenity"="fire_station"](around:15000,${lat},${lon}););out center 24;`;
           const eps = [
             ['https://overpass-api.de/api/interpreter', 'LIVE'],
+            ['https://overpass.private.coffee/api/interpreter', 'FAILOVER'],
             ['https://overpass.kumi.systems/api/interpreter', 'FAILOVER']
           ];
           for (const [url, tag] of eps) {
             const t0 = performance.now();
+            const subCtrl = new AbortController();
+            const onAbort = () => subCtrl.abort();
+            signal.addEventListener('abort', onAbort, { once: true });
+            const timer = setTimeout(() => subCtrl.abort(), 6500);
             try {
-              const r = await fetch(url, { method: 'POST', body: `data=${encodeURIComponent(q)}`, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal });
+              const r = await fetch(url, { method: 'POST', body: `data=${encodeURIComponent(q)}`, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: subCtrl.signal });
+              clearTimeout(timer);
+              signal.removeEventListener('abort', onAbort);
               if (r.ok) {
                 const data = await r.json();
-                setApiHealth(p => ({ ...p, overpass: { id: 'overpass', name: '12. OSM Overpass Hospitals', status: tag, http: r.status, ms: performance.now() - t0 } }));
-                return data;
+                if (Array.isArray(data?.elements) && data.elements.length > 0) {
+                  setApiHealth(p => ({ ...p, overpass: { id: 'overpass', name: '12. OSM Overpass Hospitals', status: tag, http: r.status, ms: performance.now() - t0 } }));
+                  return data;
+                }
               }
-            } catch (e) { if (e?.name === 'AbortError') throw e; }
+            } catch (e) {
+              clearTimeout(timer);
+              signal.removeEventListener('abort', onAbort);
+              if (signal.aborted) throw e;
+            }
           }
+          // Fast OpenStreetMap Photon fallback when Overpass mirrors rate-limit or time out
+          const tP = performance.now();
+          try {
+            const pQueries = [['hospital', 'hospital'], ['police', 'police'], ['fire station', 'fire_station']];
+            const pRes = await Promise.all(
+              pQueries.map(([term]) => {
+                const pCtrl = new AbortController();
+                const onA = () => pCtrl.abort();
+                signal.addEventListener('abort', onA, { once: true });
+                const tm = setTimeout(() => pCtrl.abort(), 5000);
+                return fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(term)}&lat=${lat}&lon=${lon}&limit=8`, { signal: pCtrl.signal })
+                  .then(r => r.ok ? r.json() : null)
+                  .catch(() => null)
+                  .finally(() => { clearTimeout(tm); signal.removeEventListener('abort', onA); });
+              })
+            );
+            const elements = [];
+            const seen = new Set();
+            pRes.forEach((d, idx) => {
+              const am = pQueries[idx][1];
+              (d?.features || []).forEach((f, j) => {
+                const [fLon, fLat] = f.geometry?.coordinates || [];
+                if (!Number.isFinite(fLat) || !Number.isFinite(fLon)) return;
+                if (haversineKm(lat, lon, fLat, fLon) > 25) return;
+                const name = f.properties?.name || f.properties?.street || `${am.replace('_', ' ').toUpperCase()}`;
+                const key = `${name.toLowerCase()}_${fLat.toFixed(3)}_${fLon.toFixed(3)}`;
+                if (seen.has(key)) return;
+                seen.add(key);
+                elements.push({ type: 'photon', id: `${idx}_${j}_${f.properties?.osm_id || j}`, lat: fLat, lon: fLon, tags: { name, amenity: am } });
+              });
+            });
+            if (elements.length > 0) {
+              setApiHealth(p => ({ ...p, overpass: { id: 'overpass', name: '12. OSM Overpass Hospitals', status: 'FAILOVER', http: 200, ms: performance.now() - tP } }));
+              return { elements };
+            }
+          } catch (e) { if (signal.aborted) throw e; }
           setApiHealth(p => ({ ...p, overpass: { id: 'overpass', name: '12. OSM Overpass Hospitals', status: 'ERROR', http: 'ERR', ms: 0 } }));
           return null;
         };
@@ -2205,6 +2256,7 @@ const GlobalHazardVectorMap = lazy(() => import('./components/GlobalHazardVector
             const am = el.tags?.amenity || 'hospital';
             return { id: `${el.type || 'n'}_${el.id}`, name: el.tags?.name || `${am.replace('_', ' ').toUpperCase()} (${dKm.toFixed(1)} km)`, amenity: am, lat: fLat, lon: fLon, distKm: dKm, bearing: brg, compass: bearingToCompass(brg) };
           }).filter(Boolean).sort((a, b) => a.distKm - b.distKm).slice(0, 12);
+          setFacilitiesStatus(facilities.length ? 'ready' : (opData ? 'empty' : 'error'));
 
           // True Local Terrain Slope Angle (degrees) from 5-point DEM stencil
           let slopeDeg = null;
@@ -3181,7 +3233,23 @@ const GlobalHazardVectorMap = lazy(() => import('./components/GlobalHazardVector
                             </div>
                             <a href={`https://www.google.com/maps/dir/?api=1&destination=${f.lat},${f.lon}`} target="_blank" rel="noopener noreferrer" className="shrink-0 px-3 py-1.5 rounded-full bg-[#111111] text-white text-[11px] font-bold active:scale-[0.97] transition">Route ↗</a>
                           </div>
-                        )) : <div className="py-4 px-2 text-xs text-[#57534E]">Querying OSM Overpass (with Kumi failover)...</div>}
+                        )) : facilitiesStatus === 'loading' ? (
+                          <div className="py-4 px-2 text-xs text-[#57534E]">Searching nearby hospitals, police &amp; fire stations (OSM + Photon failover)...</div>
+                        ) : (
+                          <div className="py-3 px-2 space-y-2.5 text-xs">
+                            <div className="text-[#57534E]">
+                              {facilitiesStatus === 'empty'
+                                ? 'No mapped OSM emergency stations within 15 km — open live Google Maps search below:'
+                                : 'OSM Overpass mirrors are busy or offline — use instant Google Maps routing or retry:'}
+                            </div>
+                            <div className="flex flex-wrap gap-1.5">
+                              <a href={`https://www.google.com/maps/search/hospital/@${station.lat},${station.lon},13z`} target="_blank" rel="noopener noreferrer" className="px-3 py-1.5 rounded-full bg-[#111111] text-white text-[11px] font-bold">Hospitals ↗</a>
+                              <a href={`https://www.google.com/maps/search/police+station/@${station.lat},${station.lon},13z`} target="_blank" rel="noopener noreferrer" className="glass-btn px-3 py-1.5 rounded-full text-[11px] font-bold">Police ↗</a>
+                              <a href={`https://www.google.com/maps/search/fire+station/@${station.lat},${station.lon},13z`} target="_blank" rel="noopener noreferrer" className="glass-btn px-3 py-1.5 rounded-full text-[11px] font-bold">Fire Station ↗</a>
+                              <button onClick={() => fetchAllTelemetry(station)} className="glass-btn px-3 py-1.5 rounded-full text-[11px] font-bold text-[#FF331F] cursor-pointer">↻ Retry</button>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>
