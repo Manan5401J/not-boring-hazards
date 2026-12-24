@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { fmt } from '../engine/physics';
 
 export default function HistoricalMemoryCard({
@@ -7,29 +7,59 @@ export default function HistoricalMemoryCard({
   loading,
   radiusKm,
   onRadiusChange,
+  slopeDeg,
   unitSystem
 }) {
   const summary = history?.summary || {};
   const seismic = history?.seismicEvents || [];
   const disasters = history?.disasters || [];
 
+  const floodCount = useMemo(
+    () => disasters.filter(d => /flood|flash flood|tsunami|storm surge/i.test(`${d.type} ${d.name}`)).length,
+    [disasters]
+  );
+  const landslideCount = useMemo(
+    () => disasters.filter(d => /landslide|mudslide|avalanche|debris/i.test(`${d.type} ${d.name}`)).length,
+    [disasters]
+  );
+
+  // Plain-English non-alarmist preparedness takeaway synthesized from real records + local DEM slope
+  const takeaway = useMemo(() => {
+    if (loading && !history) return `Reviewing 50 years of seismic and disaster archives around ${station.name}…`;
+    const cues = [];
+    if ((summary.seismic50yCount ?? 0) > 0 && summary.maxHistoricalMag != null) {
+      cues.push(
+        `moderate-to-strong earthquakes (up to M ${summary.maxHistoricalMag.toFixed(1)} within ${fmt.dist(radiusKm, unitSystem)})`
+      );
+    }
+    if (floodCount > 0) {
+      cues.push(`seasonal flooding (${floodCount} regional ReliefWeb events on record)`);
+    }
+    if (landslideCount > 0 || (slopeDeg != null && slopeDeg >= 12)) {
+      cues.push(
+        `slope instability or landslides${slopeDeg != null ? ` (local terrain slope ${slopeDeg.toFixed(1)}°)` : ''}`
+      );
+    }
+    if (!cues.length) {
+      return `No major M4.5+ earthquakes or recurring flood/landslide events were found in the 50-year catalog within ${fmt.dist(radiusKm, unitSystem)} of ${station.name}. Keep standard 72-hour essentials ready for unexpected severe weather.`;
+    }
+    return `Based on 50 years of records near ${station.name}, the main unexpected local hazards to prepare for are ${cues.join(', ')}. Keep a 72-hour go-bag, offline hospital routes, and a clear higher-ground or open-space meeting point.`;
+  }, [loading, history, summary, floodCount, landslideCount, slopeDeg, radiusKm, station.name, unitSystem]);
+
   return (
-    <section aria-label="Historical Disaster Memory" className="bento-card liquid-glass-card p-5 space-y-4">
+    <section aria-label="Nature's Memory" className="bento-card liquid-glass-card p-5 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="font-mono-num text-[11px] font-bold uppercase text-[#0369A1]">
-            USGS 50-YEAR ARCHIVE · RELIEFWEB DISASTER MEMORY
+            USGS 50-YEAR CATALOG · RELIEFWEB DISASTER ARCHIVE
           </div>
           <h3 className="font-display text-lg font-bold text-[#1C1B19]">
-            Historical Disasters &amp; Regional Precedents — {station.name}
+            Nature&apos;s Memory (Past 50 Years Within {fmt.dist(radiusKm, unitSystem)})
           </h3>
-          <p className="text-xs text-[#57534E] mt-0.5">
-            Past seismic ruptures and regional disaster records help anticipate tail-risk behavior beyond short-term forecasts.
-          </p>
         </div>
 
         <div className="nb-glass-capsule-light rounded-full p-1 flex items-center gap-1">
-          {[50, 150, 300].map(r => (
+          {[50, 100, 250].map(r => (
             <button
               key={r}
               onClick={() => onRadiusChange(r)}
@@ -43,34 +73,39 @@ export default function HistoricalMemoryCard({
         </div>
       </div>
 
-      {/* Key Precedent Metrics */}
+      {/* Plain-English Citizen Takeaway */}
+      <div className="liquid-subtile rounded-2xl p-3.5 border-l-4 border-[#0369A1]">
+        <div className="font-mono-num text-[11px] font-bold uppercase text-[#0369A1] mb-1">
+          What To Prepare For Here
+        </div>
+        <p className="text-xs sm:text-sm text-[#1C1B19] leading-relaxed">{takeaway}</p>
+      </div>
+
+      {/* Earthquakes / Floods / Landslides Summary Row */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="liquid-subtile rounded-2xl p-3.5">
-          <div className="font-mono-num text-[11px] uppercase text-[#57534E]">50-Yr M4.5+ Quakes</div>
+          <div className="font-mono-num text-[11px] uppercase text-[#57534E]">Past Earthquakes (M4.5+)</div>
           <div className="font-display text-2xl font-bold text-[#1C1B19] mt-0.5">
             {loading ? '…' : summary.seismic50yCount ?? 0}
           </div>
-          <div className="text-[11px] text-[#57534E]">Within {fmt.dist(radiusKm, unitSystem)}</div>
-        </div>
-        <div className="liquid-subtile rounded-2xl p-3.5">
-          <div className="font-mono-num text-[11px] uppercase text-[#57534E]">Strongest Recorded</div>
-          <div className="font-display text-2xl font-bold text-[#FF331F] mt-0.5">
-            {loading ? '…' : summary.maxHistoricalMag != null ? `M ${summary.maxHistoricalMag.toFixed(1)}` : 'None'}
+          <div className="text-[11px] text-[#57534E]">
+            {summary.maxHistoricalMag != null ? `Strongest: M ${summary.maxHistoricalMag.toFixed(1)}` : 'None recorded'}
           </div>
-          <div className="text-[11px] text-[#57534E]">USGS FDSN 50-year peak</div>
         </div>
         <div className="liquid-subtile rounded-2xl p-3.5">
-          <div className="font-mono-num text-[11px] uppercase text-[#57534E]">Top Recurring Hazards</div>
-          <div className="flex flex-wrap gap-1 mt-1.5">
-            {(summary.topRecurringHazards || []).length > 0 ? (
-              summary.topRecurringHazards.map(h => (
-                <span key={h.type} className="px-2 py-0.5 rounded-full bg-black/10 text-[11px] font-bold text-[#1C1B19]">
-                  {h.type} ({h.count})
-                </span>
-              ))
-            ) : (
-              <span className="text-xs text-[#57534E]">{loading ? 'Loading…' : 'No regional entries'}</span>
-            )}
+          <div className="font-mono-num text-[11px] uppercase text-[#57534E]">Flood Precedents</div>
+          <div className="font-display text-2xl font-bold text-[#0369A1] mt-0.5">
+            {loading ? '…' : floodCount}
+          </div>
+          <div className="text-[11px] text-[#57534E]">Regional ReliefWeb flood records</div>
+        </div>
+        <div className="liquid-subtile rounded-2xl p-3.5">
+          <div className="font-mono-num text-[11px] uppercase text-[#57534E]">Landslides &amp; Slope</div>
+          <div className="font-display text-2xl font-bold text-[#D97706] mt-0.5">
+            {loading ? '…' : landslideCount}
+          </div>
+          <div className="text-[11px] text-[#57534E]">
+            {slopeDeg != null ? `Local DEM slope: ${slopeDeg.toFixed(1)}°` : 'Regional slide records'}
           </div>
         </div>
       </div>
@@ -91,9 +126,7 @@ export default function HistoricalMemoryCard({
                 className="-mx-2 px-2 py-2.5 rounded-xl hover:bg-white/45 transition-colors flex items-center justify-between gap-2 text-xs"
               >
                 <div className="min-w-0">
-                  <div className="font-bold text-[#1C1B19] truncate">
-                    M {q.mag.toFixed(1)} · {q.place}
-                  </div>
+                  <div className="font-bold text-[#1C1B19] truncate">M {q.mag.toFixed(1)} · {q.place}</div>
                   <div className="font-mono-num text-[11px] text-[#57534E]">
                     {q.date} · Depth {q.depthKm} km · {fmt.dist(q.distKm, unitSystem)} away
                   </div>
@@ -110,7 +143,7 @@ export default function HistoricalMemoryCard({
 
         <div className="space-y-1.5">
           <div className="font-mono-num text-[11px] font-bold uppercase text-[#57534E]">
-            Historical Disasters &amp; Major Events (ReliefWeb)
+            Past Floods, Landslides &amp; Major Disasters
           </div>
           <div className="divide-y divide-black/[0.08] max-h-[210px] overflow-y-auto pr-1">
             {disasters.length > 0 ? disasters.map(d => (
@@ -127,7 +160,7 @@ export default function HistoricalMemoryCard({
                     {d.date} · {d.type} · {d.status.toUpperCase()}
                   </div>
                 </div>
-                <span className="font-mono-num text-[11px] font-bold text-[#0369A1] shrink-0">Report ↗</span>
+                <span className="font-mono-num text-[11px] font-bold text-[#0369A1] shrink-0">Archive ↗</span>
               </a>
             )) : (
               <div className="py-3 text-xs text-[#57534E]">

@@ -12,19 +12,34 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
         runtimeCaching: [
           {
-            urlPattern: ({ url }) => url.pathname.startsWith('/api/'),
+            urlPattern: ({ url }) =>
+              url.pathname.startsWith('/api/sector') ||
+              url.pathname.startsWith('/api/stage1') ||
+              url.pathname.startsWith('/api/stage2') ||
+              url.pathname.startsWith('/api/cap') ||
+              url.pathname.startsWith('/api/history'),
             handler: 'StaleWhileRevalidate',
             options: {
-              cacheName: 'nbh-edge-api-v1',
-              expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 6 }
+              cacheName: 'nbh-edge-api-v2',
+              expiration: { maxEntries: 100, maxAgeSeconds: 60 * 60 * 12 }
             }
           },
           {
-            urlPattern: ({ url }) => url.hostname.includes('world-atlas') || url.pathname.endsWith('countries-110m.json'),
+            urlPattern: ({ url }) =>
+              url.hostname.includes('world-atlas') || url.pathname.endsWith('countries-110m.json'),
             handler: 'CacheFirst',
             options: {
               cacheName: 'nbh-world-atlas-v1',
               expiration: { maxEntries: 4, maxAgeSeconds: 60 * 60 * 24 * 30 }
+            }
+          },
+          {
+            urlPattern: ({ url }) =>
+              url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com',
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'nbh-google-fonts-v1',
+              expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 365 }
             }
           }
         ]

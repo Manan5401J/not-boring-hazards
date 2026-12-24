@@ -391,6 +391,10 @@ export default {
       resp = await handlePinned(url, env);
     } else if (!coords) {
       return jsonResponse({ error: 'Valid lat [-90,90] and lon [-180,180] are required' }, 400, env, 0);
+    } else if (url.pathname === '/api/sector') {
+      const [r1, r2] = await Promise.all([handleStage1(coords, env), handleStage2(coords, env)]);
+      const [d1, d2] = await Promise.all([r1.json(), r2.json()]);
+      resp = jsonResponse({ ...d1, ...d2 }, 200, env, Number(env.CACHE_TTL_STAGE1 || 300));
     } else if (url.pathname === '/api/stage1') {
       resp = await handleStage1(coords, env);
     } else if (url.pathname === '/api/stage2') {
