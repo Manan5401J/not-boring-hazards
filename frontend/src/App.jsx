@@ -1016,6 +1016,17 @@ const GlobalHazardVectorMap = lazy(() => import('./components/GlobalHazardVector
     // =========================================================================
     // 6B. THREE.JS 3D TERRAIN VIEWPORT (STRICTLY SCENE B · TERRAIN / FLOOD ONLY)
     // =========================================================================
+    // =========================================================================
+    // 7. 5-DOMAIN TIMELINE SCRUBBER (28-TICK BAR + LIVE MARKER + RESET TO LIVE)
+    // =========================================================================
+    const SCRUB_DOMAINS = [
+      { id: 'weather', label: 'Weather', sub: 'TEMP', color: '#FF331F', unitM: '°C', unitI: '°F' },
+      { id: 'cape', label: 'Storm Risk', sub: 'CAPE', color: '#8B5CF6', unitM: 'J/kg', unitI: 'J/kg' },
+      { id: 'pressure', label: 'Pressure', sub: 'MSL', color: '#0EA5E9', unitM: 'hPa', unitI: 'hPa' },
+      { id: 'vpd', label: 'Fire Dryness', sub: 'VPD', color: '#F59E0B', unitM: 'kPa', unitI: 'kPa' },
+      { id: 'flood', label: 'River Flood', sub: 'GloFAS', color: '#0284C7', unitM: 'm³/s', unitI: 'ft³/s' }
+    ];
+
     function TimelineScrubber({ domain, onDomainChange, series, index, liveIdx, isLive, obsLabel, obsTz, onResetLive, onIndexChange, isPlaying, onTogglePlay, unitSystem }) {
       const meta = SCRUB_DOMAINS.find(d => d.id === domain) || SCRUB_DOMAINS[0];
       const safe = series && series.length ? series : [{ time: new Date().toISOString(), value: 0 }];
@@ -1255,6 +1266,23 @@ const GlobalHazardVectorMap = lazy(() => import('./components/GlobalHazardVector
       { id: 'seaLakeIce', label: 'Sea/Lake Ice', color: '#22D3EE', glyph: '■' },
       { id: 'hospitals', label: 'Hospitals', color: '#10B981', glyph: '✚' }
     ];
+
+    // =========================================================================
+    // 9. MODALS: ARCHITECTURE (4 TABS), COMMUNITY BRIEF, ESP32 IOT, EMBED WIDGET
+    // =========================================================================
+    const ESP32_SKETCH = `// (! Not Boring) Hazards — ESP32 + BME280 + MQ-135 Sensor Fusion (115200 baud)
+#include <Wire.h>
+#include <Adafruit_BME280.h>
+Adafruit_BME280 bme;
+void setup() {
+  Serial.begin(115200); Wire.begin(21, 22); bme.begin(0x76);
+}
+void loop() {
+  int aqi = map(constrain(analogRead(34), 200, 3200), 200, 3200, 15, 300);
+  Serial.printf("{\\"temp\\":%.1f,\\"hum\\":%.1f,\\"pres\\":%.1f,\\"aqi\\":%d}\\n",
+    bme.readTemperature(), bme.readHumidity(), bme.readPressure()/100.0F, aqi);
+  delay(2000);
+}`;
 
     function ArchitectureModal({ onClose, initialTab, apiHealth, phys, unitSystem, onToast, glassConfig, onGlassChange, theme, onThemeChange, lumPref, onLumChange, resolvedMode }) {
       const [tab, setTab] = useState(initialTab || 'health');

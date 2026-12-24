@@ -453,22 +453,5 @@ import { bearingToCompass, formatRelativeAge } from '../engine/physics';
       );
     }
 
-    // =========================================================================
-    // 9. MODALS: ARCHITECTURE (4 TABS), COMMUNITY BRIEF, ESP32 IOT, EMBED WIDGET
-    // =========================================================================
-    const ESP32_SKETCH = `// (! Not Boring) Hazards — ESP32 + BME280 + MQ-135 Sensor Fusion (115200 baud)
-#include <Wire.h>
-#include <Adafruit_BME280.h>
-Adafruit_BME280 bme;
-void setup() {
-  Serial.begin(115200); Wire.begin(21, 22); bme.begin(0x76);
-}
-void loop() {
-  int aqi = map(constrain(analogRead(34), 200, 3200), 200, 3200, 15, 300);
-  Serial.printf("{\\"temp\\":%.1f,\\"hum\\":%.1f,\\"pres\\":%.1f,\\"aqi\\":%d}\\n",
-    bme.readTemperature(), bme.readHumidity(), bme.readPressure()/100.0F, aqi);
-  delay(2000);
-}`;
-
 
 export default GlobalHazardVectorMap;

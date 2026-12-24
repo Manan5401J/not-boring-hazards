@@ -158,16 +158,7 @@ import * as THREE from 'three';
       return <div ref={mountRef} className="w-full h-full touch-none cursor-grab active:cursor-grabbing select-none" title="Drag to orbit terrain cross-section" />;
     }
 
-    // =========================================================================
-    // 7. 5-DOMAIN TIMELINE SCRUBBER (28-TICK BAR + LIVE MARKER + RESET TO LIVE)
-    // =========================================================================
-    const SCRUB_DOMAINS = [
-      { id: 'weather', label: 'Weather', sub: 'TEMP', color: '#FF331F', unitM: '°C', unitI: '°F' },
-      { id: 'cape', label: 'Storm Risk', sub: 'CAPE', color: '#8B5CF6', unitM: 'J/kg', unitI: 'J/kg' },
-      { id: 'pressure', label: 'Pressure', sub: 'MSL', color: '#0EA5E9', unitM: 'hPa', unitI: 'hPa' },
-      { id: 'vpd', label: 'Fire Dryness', sub: 'VPD', color: '#F59E0B', unitM: 'kPa', unitI: 'kPa' },
-      { id: 'flood', label: 'River Flood', sub: 'GloFAS', color: '#0284C7', unitM: 'm³/s', unitI: 'ft³/s' }
-    ];
+
 
 
 export default ThreeDioramaViewport;
